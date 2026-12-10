@@ -5,12 +5,12 @@ import pytest
 from avito_dups.features import (
     attribute_features,
     build_features,
-    fit_title_idf,
+    fit_idfs,
     haversine_km,
     log_price_diff,
     relative_price_diff,
     same_or_nan,
-    title_features,
+    text_features,
 )
 
 MOSCOW = (55.7558, 37.6173)
@@ -68,14 +68,14 @@ def test_attribute_features_values():
     result = attribute_features(pairs, make_items())
 
     assert list(result.columns) == [
-        "same_category",
+        "category_id",
         "same_location",
         "same_metro",
         "log_price_diff",
         "relative_price_diff",
         "distance_km",
     ]
-    assert result["same_category"].tolist() == [1.0, 0.0, 1.0]
+    assert result["category_id"].tolist() == [10.0, 10.0, 10.0]
     assert result["same_location"].tolist() == [1.0, 1.0, 0.0]
     assert result["same_metro"].iloc[[0, 2]].tolist() == [1.0, 0.0]
     assert np.isnan(result["same_metro"].iloc[1])
@@ -93,35 +93,89 @@ def test_attribute_features_unknown_item():
         attribute_features(pairs, make_items())
 
 
-def make_titles() -> pd.Series:
-    return pd.Series(
-        ["iPhone 6 16gb", "iphone 6 16 gb", "Куртка зимняя", None, "Куртка", "iPhone 6 16gb"],
+def make_texts() -> pd.DataFrame:
+    return pd.DataFrame(
+        {
+            "title": [
+                "iPhone 6 16gb",
+                "iphone 6 16 gb",
+                "Куртка зимняя",
+                None,
+                "Куртка",
+                "iPhone 6 16gb",
+            ],
+            "description": [
+                "Продаю iPhone 6 в отличном состоянии",
+                "Продам iphone 6 в хорошем состоянии",
+                "Куртка зимняя, размер 50",
+                None,
+                "Куртка",
+                "Продаю iPhone 6 в отличном состоянии",
+            ],
+            "attrsJSON": [
+                '{"Вид телефона":"iPhone", "Состояние":"Б/у"}',
+                '{"Вид телефона":"iPhone", "Состояние":"Новый"}',
+                '{"Вид товара":"Одежда"}',
+                None,
+                "{}",
+                '{"Вид телефона":"iPhone", "Состояние":"Б/у"}',
+            ],
+            "images_array": ["101, 102, 103", "103, 104", None, None, "", "101, 102, 103"],
+        },
         index=pd.Index([1, 2, 3, 4, 5, 6], name="itemID"),
     )
 
 
-def test_title_features_values():
-    titles = make_titles()
-    idf = fit_title_idf(titles)
+def test_text_features_values():
+    texts = make_texts()
     pairs = pd.DataFrame({"itemID_1": [1, 1, 3, 3, 1], "itemID_2": [2, 3, 5, 4, 6]})
-    result = title_features(pairs, titles, idf)
+    result = text_features(pairs, texts, fit_idfs(texts))
+    regular = [0, 1, 2, 4]
 
-    assert list(result.columns) == ["title_jaccard", "title_tfidf_cosine", "title_len_diff"]
-    assert result["title_jaccard"].iloc[[0, 1, 2, 4]].tolist() == pytest.approx(
-        [0.4, 0.0, 0.5, 1.0]
-    )
-    assert result["title_tfidf_cosine"].iloc[[0, 1, 2, 4]].tolist() == pytest.approx(
+    assert list(result.columns) == [
+        "title_jaccard",
+        "title_tfidf_cosine",
+        "title_len_diff",
+        "description_jaccard",
+        "description_tfidf_cosine",
+        "description_len_diff",
+        "attrs_pair_jaccard",
+        "attrs_key_jaccard",
+        "images_count_diff",
+        "images_shared",
+    ]
+    assert result["title_jaccard"].iloc[regular].tolist() == pytest.approx([0.4, 0.0, 0.5, 1.0])
+    assert result["title_tfidf_cosine"].iloc[regular].tolist() == pytest.approx(
         [0.436378, 0.0, 0.634086, 1.0], abs=1e-5
     )
-    assert result["title_len_diff"].iloc[[0, 1, 2, 4]].tolist() == [1.0, 0.0, 7.0, 0.0]
-    assert result.iloc[3].isna().all()
+    assert result["title_len_diff"].iloc[regular].tolist() == [1.0, 0.0, 7.0, 0.0]
+    assert result["description_jaccard"].iloc[regular].tolist() == pytest.approx(
+        [0.5, 0.0, 0.25, 1.0]
+    )
+    assert result["description_tfidf_cosine"].iloc[regular].tolist() == pytest.approx(
+        [0.5363, 0.0, 0.4279, 1.0], abs=1e-4
+    )
+    assert result["description_len_diff"].iloc[regular].tolist() == [1.0, 12.0, 18.0, 0.0]
+    assert result[["title_jaccard", "description_tfidf_cosine"]].iloc[3].isna().all()
+
+
+def test_attrs_and_images_features():
+    texts = make_texts()
+    pairs = pd.DataFrame({"itemID_1": [1, 1, 3, 3, 1], "itemID_2": [2, 3, 5, 4, 6]})
+    result = text_features(pairs, texts, fit_idfs(texts))
+
+    assert result["attrs_pair_jaccard"].iloc[[0, 1, 4]].tolist() == pytest.approx([1 / 3, 0.0, 1.0])
+    assert result["attrs_key_jaccard"].iloc[[0, 1, 4]].tolist() == pytest.approx([1.0, 0.0, 1.0])
+    assert result["attrs_pair_jaccard"].iloc[[2, 3]].isna().all()
+    assert result["images_count_diff"].tolist() == [1.0, 3.0, 0.0, 0.0, 0.0]
+    assert result["images_shared"].tolist() == [1.0, 0.0, 0.0, 0.0, 3.0]
 
 
 def test_build_features_combines_both_parts():
     items = make_items()
-    titles = pd.Series(["a b", "a b", "c", "d"], index=pd.Index([1, 2, 3, 4], name="itemID"))
+    texts = make_texts().iloc[:4]
     pairs = pd.DataFrame({"itemID_1": [1, 1], "itemID_2": [2, 3]})
-    result = build_features(pairs, items, titles, fit_title_idf(titles))
-    assert result.shape == (2, 9)
-    assert result["title_jaccard"].tolist() == [1.0, 0.0]
-    assert result["same_category"].tolist() == [1.0, 0.0]
+    result = build_features(pairs, items, texts, fit_idfs(texts))
+    assert result.shape == (2, 16)
+    assert result["category_id"].tolist() == [10.0, 10.0]
+    assert result["title_jaccard"].tolist() == pytest.approx([0.4, 0.0])
