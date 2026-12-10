@@ -154,7 +154,6 @@ def text_features(
     images = tokenize(chosen["images_array"], NUMBER_PATTERN)
     counts = row_sums(images)
     features["images_count_diff"] = np.abs(counts[first] - counts[second])
-    features["images_shared"] = row_sums(images[first].multiply(images[second]))
 
     return pd.DataFrame(features, index=pairs.index)
 

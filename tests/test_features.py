@@ -142,7 +142,6 @@ def test_text_features_values():
         "attrs_pair_jaccard",
         "attrs_key_jaccard",
         "images_count_diff",
-        "images_shared",
     ]
     assert result["title_jaccard"].iloc[regular].tolist() == pytest.approx([0.4, 0.0, 0.5, 1.0])
     assert result["title_tfidf_cosine"].iloc[regular].tolist() == pytest.approx(
@@ -168,7 +167,6 @@ def test_attrs_and_images_features():
     assert result["attrs_key_jaccard"].iloc[[0, 1, 4]].tolist() == pytest.approx([1.0, 0.0, 1.0])
     assert result["attrs_pair_jaccard"].iloc[[2, 3]].isna().all()
     assert result["images_count_diff"].tolist() == [1.0, 3.0, 0.0, 0.0, 0.0]
-    assert result["images_shared"].tolist() == [1.0, 0.0, 0.0, 0.0, 3.0]
 
 
 def test_build_features_combines_both_parts():
@@ -176,6 +174,6 @@ def test_build_features_combines_both_parts():
     texts = make_texts().iloc[:4]
     pairs = pd.DataFrame({"itemID_1": [1, 1], "itemID_2": [2, 3]})
     result = build_features(pairs, items, texts, fit_idfs(texts))
-    assert result.shape == (2, 16)
+    assert result.shape == (2, 15)
     assert result["category_id"].tolist() == [10.0, 10.0]
     assert result["title_jaccard"].tolist() == pytest.approx([0.4, 0.0])

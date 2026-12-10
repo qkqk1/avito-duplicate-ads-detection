@@ -1,0 +1,38 @@
+{
+  "all":{
+    "pairs":593275,
+    "duplicates_share":0.4224,
+    "roc_auc":0.8772,
+    "pr_auc":0.8392,
+    "threshold":0.9022,
+    "precision":0.95,
+    "recall":0.2248
+  },
+  "method 1":{
+    "pairs":405549,
+    "duplicates_share":0.512,
+    "roc_auc":0.8397,
+    "pr_auc":0.8474,
+    "threshold":0.9022,
+    "precision":0.9499,
+    "recall":0.2327
+  },
+  "method 2":{
+    "pairs":28094,
+    "duplicates_share":1.0,
+    "roc_auc":null,
+    "pr_auc":null,
+    "threshold":0.9022,
+    "precision":1.0,
+    "recall":0.2205
+  },
+  "method 3":{
+    "pairs":159632,
+    "duplicates_share":0.0931,
+    "roc_auc":0.8972,
+    "pr_auc":0.5351,
+    "threshold":0.9022,
+    "precision":0.8158,
+    "recall":0.1236
+  }
+}

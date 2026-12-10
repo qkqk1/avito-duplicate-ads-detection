@@ -8,6 +8,7 @@ dist/
 *.egg-info/
 
 data/
+models/
 mlruns/
 .env
 .DS_Store
